@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline Notes</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2196F3">
+
+</head>
+
+<body>
+    <div id="app">
+        <header class="app-header">
+            <h1>Offline Notes</h1>
+            <div class="status-indicator">
+                <span id="connection-status" class="status-offline">Offline</span>
+                <button id="sync-btn" class="btn btn-sync" style="display: none;">Sync</button>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <!-- Note List View -->
+            <div id="note-list-view" class="view active">
+                <div class="note-list-header">
+                    <button id="new-note-btn" class="btn btn-primary">+ New Note</button>
+                    <div class="search-container">
+                        <input type="text" id="search-input" placeholder="Search notes..." class="search-input">
+                    </div>
+                </div>
+                <div id="notes-container" class="notes-container">
+                    <!-- Notes will be dynamically inserted here -->
+                </div>
+            </div>
+
+            <!-- Note Editor View -->
+            <div id="note-editor-view" class="view">
+                <div class="editor-header">
+                    <button id="back-btn" class="btn btn-secondary">← Back</button>
+                    <div class="editor-actions">
+                        <span id="word-count" class="word-count">0 words</span>
+                        <span id="save-status" class="save-status">Saved</span>
+                        <button id="delete-note-btn" class="btn btn-danger" style="display: none;">Delete</button>
+                    </div>
+                </div>
+                <div class="editor-content">
+                    <input type="text" id="note-title" placeholder="Note title..." class="note-title-input">
+                    <textarea id="note-content" placeholder="Start writing..." class="note-content-input"></textarea>
+                </div>
+            </div>
+
+            <!-- Conflict Resolution View -->
+            <div id="conflict-view" class="view">
+                <div class="conflict-header">
+                    <h2>Sync Conflict Detected</h2>
+                    <p>This note was modified on multiple devices. Choose which version to keep:</p>
+                </div>
+                <div class="conflict-content">
+                    <div class="conflict-option">
+                        <h3>Local Version (This Device)</h3>
+                        <div id="local-version" class="version-preview"></div>
+                        <button id="keep-local-btn" class="btn btn-primary">Keep This Version</button>
+                    </div>
+                    <div class="conflict-option">
+                        <h3>Remote Version (Other Device)</h3>
+                        <div id="remote-version" class="version-preview"></div>
+                        <button id="keep-remote-btn" class="btn btn-primary">Keep This Version</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="firebase-config.js"></script>
+    <script src="storage.js"></script>
+    <script src="note-manager.js"></script>
+    <script type="module" src="firebase-service.js"></script>
+    <script type="module" src="auth-service.js"></script>
+    <script src="sync-engine.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>

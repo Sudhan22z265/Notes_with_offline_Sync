@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integration Test - Offline Notes</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        #test-results {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Offline Notes - Integration Test</h1>
+
+    <div class="test-section">
+        <h2>Test Instructions</h2>
+        <p>This page helps you test the complete offline-first note app functionality:</p>
+        <ol>
+            <li><strong>Offline Test:</strong> Disconnect from internet and test note creation/editing</li>
+            <li><strong>Sync Test:</strong> Reconnect to internet and verify automatic sync</li>
+            <li><strong>Conflict Test:</strong> Edit same note on multiple devices to test conflict resolution</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h2>Quick Tests</h2>
+        <button onclick="testOfflineStorage()">Test Offline Storage</button>
+        <button onclick="testNoteOperations()">Test Note Operations</button>
+        <button onclick="testSyncEngine()">Test Sync Engine</button>
+        <button onclick="simulateConflict()">Simulate Conflict</button>
+        <button onclick="clearTestData()">Clear Test Data</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="test-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>App Status</h2>
+        <div id="app-status">
+            <p><strong>Connection:</strong> <span id="connection-status">Checking...</span></p>
+            <p><strong>Authentication:</strong> <span id="auth-status">Checking...</span></p>
+            <p><strong>Local Storage:</strong> <span id="storage-status">Checking...</span></p>
+            <p><strong>Sync Engine:</strong> <span id="sync-status">Checking...</span></p>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>Launch Main App</h2>
+        <p>Once tests pass, launch the main application:</p>
+        <button onclick="window.open('index.html', '_blank')">Open Offline Notes App</button>
+    </div>
+
+    <script>
+        let testResults = [];
+
+        function logResult(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            testResults.push({ message, type, timestamp });
+            updateTestResults();
+        }
+
+        function updateTestResults() {
+            const container = document.getElementById('test-results');
+            container.innerHTML = testResults.map(result =>
+                `<div class="test-result ${result.type}">
+                    [${result.timestamp}] ${result.message}
+                </div>`
+            ).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function testOfflineStorage() {
+            logResult('Testing offline storage...', 'info');
+
+            try {
+                // Test IndexedDB availability
+                if (!window.indexedDB) {
+                    throw new Error('IndexedDB not supported');
+                }
+                logResult('✓ IndexedDB is available', 'success');
+
+                // Test opening database
+                const request = indexedDB.open('OfflineNotesDB', 1);
+                request.onsuccess = () => {
+                    logResult('✓ Database connection successful', 'success');
+                    request.result.close();
+                };
+                request.onerror = () => {
+                    throw new Error('Failed to open database');
+                };
+
+                // Test localStorage
+                localStorage.setItem('test', 'value');
+                if (localStorage.getItem('test') === 'value') {
+                    localStorage.removeItem('test');
+                    logResult('✓ localStorage is working', 'success');
+                } else {
+                    throw new Error('localStorage not working');
+                }
+
+            } catch (error) {
+                logResult('✗ Offline storage test failed: ' + error.message, 'error');
+            }
+        }
+
+        async function testNoteOperations() {
+            logResult('Testing note operations...', 'info');
+
+            try {
+                // Check if classes are available
+                if (typeof NotesStorage === 'undefined') {
+                    throw new Error('NotesStorage class not found');
+                }
+                logResult('✓ NotesStorage class available', 'success');
+
+                if (typeof NoteManager === 'undefined') {
+                    throw new Error('NoteManager class not found');
+                }
+                logResult('✓ NoteManager class available', 'success');
+
+                // Test creating storage instance
+                const storage = new NotesStorage();
+                await storage.init();
+                logResult('✓ Storage initialization successful', 'success');
+
+                // Test creating a note
+                const testNote = await storage.createNote('Test Note', 'This is a test note content');
+                logResult('✓ Note creation successful: ' + testNote.id, 'success');
+
+                // Test retrieving the note
+                const retrievedNote = await storage.getNote(testNote.id);
+                if (retrievedNote && retrievedNote.title === 'Test Note') {
+                    logResult('✓ Note retrieval successful', 'success');
+                } else {
+                    throw new Error('Note retrieval failed');
+                }
+
+                // Clean up
+                await storage.deleteNote(testNote.id);
+                logResult('✓ Note deletion successful', 'success');
+
+            } catch (error) {
+                logResult('✗ Note operations test failed: ' + error.message, 'error');
+            }
+        }
+
+        async function testSyncEngine() {
+            logResult('Testing sync engine...', 'info');
+
+            try {
+                // Check if Firebase is configured
+                if (typeof window.firebase === 'undefined') {
+                    logResult('⚠ Firebase not configured - sync will not work', 'error');
+                    return;
+                }
+                logResult('✓ Firebase configuration found', 'success');
+
+                // Check if sync engine class is available
+                if (typeof SyncEngine === 'undefined') {
+                    throw new Error('SyncEngine class not found');
+                }
+                logResult('✓ SyncEngine class available', 'success');
+
+                // Check authentication service
+                if (window.authService) {
+                    const isAuth = window.authService.isAuthenticated();
+                    logResult(`✓ Auth service available (authenticated: ${isAuth})`, 'success');
+                } else {
+                    logResult('⚠ Auth service not available', 'error');
+                }
+
+                // Check Firebase service
+                if (window.firebaseService) {
+                    logResult('✓ Firebase service available', 'success');
+                } else {
+                    logResult('⚠ Firebase service not available', 'error');
+                }
+
+            } catch (error) {
+                logResult('✗ Sync engine test failed: ' + error.message, 'error');
+            }
+        }
+
+        async function simulateConflict() {
+            logResult('Simulating conflict scenario...', 'info');
+
+            try {
+                const storage = new NotesStorage();
+                await storage.init();
+
+                // Create a note
+                const note1 = await storage.createNote('Conflict Test', 'Original content');
+                logResult('✓ Created test note: ' + note1.id, 'success');
+
+                // Simulate local modification
+                await new Promise(resolve => setTimeout(resolve, 100)); // Small delay
+                note1.content = 'Local modification';
+                note1.updatedAt = new Date().toISOString();
+                await storage.saveNote(note1);
+                logResult('✓ Simulated local modification', 'success');
+
+                // Simulate remote modification (different content, similar time)
+                const note2 = { ...note1 };
+                note2.content = 'Remote modification';
+                note2.updatedAt = new Date().toISOString();
+                note2.deviceId = 'remote-device';
+
+                logResult('✓ Conflict scenario created', 'success');
+                logResult('Local version: "' + note1.content + '"', 'info');
+                logResult('Remote version: "' + note2.content + '"', 'info');
+
+                // Clean up
+                await storage.deleteNote(note1.id);
+
+            } catch (error) {
+                logResult('✗ Conflict simulation failed: ' + error.message, 'error');
+            }
+        }
+
+        async function clearTestData() {
+            logResult('Clearing test data...', 'info');
+
+            try {
+                const storage = new NotesStorage();
+                await storage.init();
+                await storage.clearAllNotes();
+                logResult('✓ All test notes cleared', 'success');
+
+                // Clear localStorage test data
+                Object.keys(localStorage).forEach(key => {
+                    if (key.startsWith('test')) {
+                        localStorage.removeItem(key);
+                    }
+                });
+                logResult('✓ Test localStorage data cleared', 'success');
+
+            } catch (error) {
+                logResult('✗ Clear test data failed: ' + error.message, 'error');
+            }
+        }
+
+        // Status monitoring
+        function updateStatus() {
+            // Connection status
+            document.getElementById('connection-status').textContent =
+                navigator.onLine ? 'Online' : 'Offline';
+
+            // Authentication status
+            const authStatus = window.authService ?
+                (window.authService.isAuthenticated() ? 'Authenticated' : 'Not authenticated') :
+                'Not available';
+            document.getElementById('auth-status').textContent = authStatus;
+
+            // Storage status
+            const storageStatus = window.indexedDB ? 'Available' : 'Not available';
+            document.getElementById('storage-status').textContent = storageStatus;
+
+            // Sync status
+            const syncStatus = (window.firebaseService && window.authService) ?
+                'Available' : 'Not available';
+            document.getElementById('sync-status').textContent = syncStatus;
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            logResult('Integration test page loaded', 'info');
+            updateStatus();
+
+            // Update status every 2 seconds
+            setInterval(updateStatus, 2000);
+
+            // Monitor online/offline changes
+            window.addEventListener('online', () => {
+                logResult('Connection restored', 'success');
+                updateStatus();
+            });
+
+            window.addEventListener('offline', () => {
+                logResult('Connection lost', 'error');
+                updateStatus();
+            });
+        });
+    </script>
+
+    <!-- Include the app scripts for testing -->
+    <script type="module" src="firebase-config.js"></script>
+    <script src="storage.js"></script>
+    <script src="note-manager.js"></script>
+    <script type="module" src="firebase-service.js"></script>
+    <script type="module" src="auth-service.js"></script>
+    <script src="sync-engine.js"></script>
+</body>
+
+</html>
